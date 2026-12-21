@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky on That Day</title>
+<meta name="claude:search" content="Pick a date and see that night's sky: a 3D moon, a sky map with a time slider, planet positions and the moon's star sign. It also has starlight matching, a melody and colours made from the date, a moon calendar, constellation drawing, wish lanterns and a poster.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Manrope:wght@400;600;800&family=Noto+Serif+Tamil:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Dark observatory: full-bleed starfield, moon hero, then dome, orrery, poster */
+:root{color-scheme:dark;--ink:#0b1030;--panel:#141b46;--moon:#f4ecd8;--mute:#a3a9cf;--gold:#ffb547;--teal:#6fe0d2;--d:"Cormorant Garamond",Georgia,serif;--b:Manrope,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(900px 600px at 85% 0,#3a2a78 0,transparent 70%),radial-gradient(800px 700px at 0 45%,#10446066 0,transparent 70%),radial-gradient(900px 700px at 90% 100%,#5a214f66 0,transparent 70%),var(--ink);color:var(--moon);font:18px/1.65 var(--b);overflow-x:hidden}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:1040px;margin:auto;padding:0 18px 60px}
+h1,h2{font-family:var(--d);line-height:1.05;text-wrap:balance}
+h2{font-size:44px;margin-bottom:6px}
+p.sub{color:var(--mute);margin-bottom:18px}
+section{padding:40px 0;border-top:1px solid #ffffff1c}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<main>
+<style>
+header{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;padding:36px 0 40px}
+.ta{font-family:"Noto Serif Tamil",serif;color:var(--gold)}
+h1{font-size:clamp(56px,9vw,100px);margin:4px 0 14px}
+h1 em{color:var(--gold);font-weight:500}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+label{display:grid;gap:4px;font-size:15px;color:var(--mute)}
+input,select{width:100%;min-width:0;background:var(--panel);color:var(--moon);border:1px solid #ffffff26;border-radius:10px;padding:11px;font:inherit}
+.full{grid-column:1/-1}
+button{background:var(--gold);color:var(--ink);border:0;border-radius:99px;padding:13px 22px;font:800 18px var(--b);cursor:pointer}
+button:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#moonBox{aspect-ratio:1;width:100%;max-width:440px;margin:auto;position:relative}
+#moonBox::before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(circle,#ffe2a855 35%,#8f7cff26 55%,transparent 71%);animation:halo 6s ease-in-out infinite alternate}
+@keyframes halo{to{transform:scale(1.12);opacity:.7}}
+h1 em{background:linear-gradient(100deg,#ffb547,#ff8fb1,#6fe0d2,#ffb547);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 9s linear infinite;padding-right:.08em}
+@keyframes flow{to{background-position:-300% 0}}
+form{background:#ffffff0a;border:1px solid #ffffff1f;border-radius:22px;padding:18px;backdrop-filter:blur(10px)}
+button.full:not(.ghost){background:linear-gradient(100deg,#ffb547,#ff8fb1);box-shadow:0 8px 30px #ff8f7a44}
+#moonBox canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab;touch-action:pan-y}
+@media(max-width:720px){header{grid-template-columns:1fr}}
+</style>
+<header>
+<div>
+<div class="ta">அன்றைய வானம்</div>
+<h1>Sky on <em>that</em> day</h1>
+<p class="sub">Pick a date. See the sky of that night and discover what makes your date special.</p>
+<form id="f">
+<label>Date<input type="date" id="date" min="1900-01-01" max="2100-12-31" required></label>
+<label>City<select id="city"></select></label>
+<button class="full">Show that day</button>
+<button type="button" class="ghost full" id="rand">Surprise me with a random date</button>
+</form>
+</div>
+<div id="moonBox" role="img" aria-label="3D moon in that day's phase"></div>
+</header>
+<style>
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:30px}
+.facts div{background:linear-gradient(160deg,#ffffff17,#ffffff06);border:1px solid #ffffff22;border-radius:18px;padding:18px;transition:transform .3s,border-color .3s}
+.facts div:hover{transform:translateY(-5px);border-color:var(--gold)}
+.facts b{display:block;font:700 34px/1.15 var(--d);color:var(--teal);margin-bottom:4px}
+.facts span{font-size:15px;color:var(--mute)}
+@media(max-width:720px){.facts{grid-template-columns:1fr 1fr}}
+</style>
+<div class="facts" aria-live="polite">
+<div><b id="phase">–</b><span id="lit">Moon phase</span></div>
+<div><b id="nak" class="ta">–</b><span id="nakEn">Nakshatra (approx.)</span></div>
+<div><b id="dow">–</b><span>Day of the week</span></div>
+<div><b id="days">–</b><span id="daysL">Days</span></div>
+</div>
+<style>
+.ghost{background:transparent;color:var(--moon);border:1px solid #ffffff44}
+.chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:18px}
+.news{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px;text-align:left}
+.news article{background:linear-gradient(160deg,#ffffff17,#ffffff06);border:1px solid #ffffff22;border-radius:18px;padding:20px}
+.news h3{font:700 27px var(--d);color:var(--gold);margin-bottom:8px}
+.news p{margin-bottom:10px}
+a{color:var(--teal);overflow-wrap:anywhere}
+@media(max-width:720px){.news{grid-template-columns:1fr}}
+</style>
+
+<section>
+<h2>Your time since that day</h2>
+<p class="sub">Fun numbers counted from the date you picked.</p>
+<div class="facts" id="age"></div>
+</section>
+<style>
+.split{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:center}
+#dome{width:100%;max-width:560px;aspect-ratio:1;display:block;margin:auto}
+ul{list-style:none;padding:0}
+.slide{margin-bottom:18px;font-size:18px}.slide input{padding:0;accent-color:var(--gold)}
+li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff17}
+li span:last-child{color:var(--mute);text-align:right}
+@media(max-width:720px){.split{grid-template-columns:1fr}}
+</style>
+<section>
+<h2>Look up at the sky</h2>
+<p class="sub">The center of the circle is above your head. The edge is the horizon. Move the slider to change the time.</p>
+<label class="slide">Time: <b id="hl">9 PM</b><input type="range" id="hour" min="18" max="30" value="21" step="1"></label>
+<div class="split"><canvas id="dome" aria-label="Sky map"></canvas><ul id="list"></ul></div>
+</section>
+<style>#orrery{width:100%;height:420px;display:block;touch-action:pan-y;cursor:grab}@media(max-width:720px){#orrery{height:320px}}</style>
+<section>
+<h2>Where the planets were</h2>
+<p class="sub">Their places around the Sun on that day. Drag to turn. Distances are not to scale.</p>
+<div id="orrery"></div>
+</section>
+<style>#poster{display:block;width:100%;max-width:420px;margin:20px auto 0;border-radius:6px;box-shadow:0 24px 60px #0009}#poster:not([src]){display:none}</style>
+<style>
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.box{background:linear-gradient(160deg,#ffffff17,#ffffff06);border:1px solid #ffffff22;border-radius:22px;padding:24px;text-align:center;min-width:0}
+.box h3{font:700 30px var(--d);color:var(--gold);margin-bottom:6px}
+.big{font:700 40px/1.2 var(--d);color:var(--teal);margin:8px 0}
+.sw{display:flex;height:90px;border-radius:14px;overflow:hidden;margin:12px 0}.sw span{flex:1;transition:flex .3s}.sw span:hover{flex:2.4}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+#cal button{background:#ffffff0d;color:var(--moon);padding:8px 0;border-radius:12px;font:600 13px var(--b);display:grid;justify-items:center;gap:4px;min-width:0}
+#cal button[aria-pressed=true]{background:#ffb54740;outline:2px solid var(--gold)}
+#cal canvas{width:100%;max-width:44px}
+#draw{width:100%;aspect-ratio:2/1;min-height:260px;background:#0a0f2ecc;border:1px solid #ffffff22;border-radius:22px;touch-action:manipulation;cursor:crosshair;display:block;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.row input{max-width:280px}
+#lanterns{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+@media(max-width:720px){.two{grid-template-columns:1fr}#cal{gap:3px}}
+</style>
+<section><div class="two">
+<div class="box"><h3>Your starlight</h3><p>The star whose light, reaching us tonight, left it closest to your date.</p><div class="big" id="starName"></div><p id="starText"></p></div>
+<div class="box"><h3>Sound of your date</h3><p>Every date makes its own small tune.</p><div class="big" id="notes"></div><button type="button" id="play">Play my tune</button></div>
+<div class="box"><h3>Colours of your date</h3><p>Five colours made only for this day.</p><div class="sw" id="sw"></div><p id="hex"></p></div>
+<div class="box"><h3>Moon match</h3><p>Pick a friend's date and compare the two moons.</p><p><input type="date" id="other" aria-label="Friend's date" min="1900-01-01" max="2100-12-31"></p><div class="big" id="match">–</div><p id="matchText"></p></div>
+</div></section>
+<section><h2>Moon calendar</h2><p class="sub" id="calName"></p><div id="cal"></div></section>
+<section style="text-align:center"><h2>Draw your own constellation</h2><p class="sub">Tap the stars one by one to join them. Then give your shape a name.</p>
+<canvas id="draw" aria-label="Tap stars to connect them"></canvas>
+<div class="row"><input id="cname" maxlength="30" placeholder="Name your constellation" aria-label="Constellation name"><button type="button" id="undo" class="ghost">Undo</button><button type="button" id="clear" class="ghost">Clear</button></div></section>
+<section style="text-align:center"><h2>Send a wish lantern</h2><p class="sub">Type a wish and watch it float into the sky. It is not saved or sent anywhere.</p>
+<div class="row"><input id="wish" maxlength="28" placeholder="My wish" aria-label="Your wish"><button type="button" id="fly">Release lantern</button></div></section>
+<canvas id="lanterns" aria-hidden="true"></canvas>
+<section style="text-align:center">
+<h2>Your poster</h2>
+<p class="sub">Make a poster of that night and save it.</p>
+<button id="make" type="button">Make the poster</button>
+<button id="save" type="button" class="ghost" hidden>Download</button>
+<p class="sub" id="saveMsg" aria-live="polite"></p>
+<img id="poster" alt="Your sky poster">
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), A=window.Astronomy, calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TN={Ariyalur:[11.14,79.08],Chengalpattu:[12.69,79.98],Chennai:[13.08,80.27],Coimbatore:[11.02,76.96],Cuddalore:[11.75,79.77],Dharmapuri:[12.13,78.16],Dindigul:[10.36,77.98],Erode:[11.34,77.72],Kallakurichi:[11.74,78.96],Kancheepuram:[12.83,79.7],Kanniyakumari:[8.18,77.43],Karur:[10.96,78.08],Krishnagiri:[12.52,78.21],Madurai:[9.93,78.12],Mayiladuthurai:[11.1,79.65],Nagapattinam:[10.77,79.84],Namakkal:[11.22,78.17],Nilgiris:[11.41,76.7],Perambalur:[11.23,78.88],Pudukkottai:[10.38,78.82],Ramanathapuram:[9.37,78.83],Ranipet:[12.93,79.33],Salem:[11.66,78.15],Sivaganga:[9.85,78.48],Tenkasi:[8.96,77.31],Thanjavur:[10.79,79.14],Theni:[10.01,77.48],Thoothukudi:[8.76,78.13],Tiruchirappalli:[10.79,78.7],Tirunelveli:[8.71,77.76],Tirupathur:[12.5,78.57],Tiruppur:[11.11,77.34],Tiruvallur:[13.14,79.91],Tiruvannamalai:[12.23,79.07],Tiruvarur:[10.77,79.64],Vellore:[12.92,79.13],Viluppuram:[11.94,79.49],Virudhunagar:[9.58,77.96]};
+const OTHER={Puducherry:[11.94,79.81],Bengaluru:[12.97,77.59],Hyderabad:[17.39,78.49],Thiruvananthapuram:[8.52,76.94],Kochi:[9.93,76.27],Mumbai:[19.08,72.88],Delhi:[28.61,77.21],Kolkata:[22.57,88.36]};
+const CITIES={...TN,...OTHER};
+for(const[label,set]of[['Tamil Nadu districts',TN],['Other cities',OTHER]]){const g=document.createElement('optgroup');g.label=label;for(const c in set)g.append(new Option(c,c));$('city').append(g)}
+$('city').value='Chennai';
+/* name, RA hours, Dec deg, magnitude */
+const STARS=[['Sirius',6.75,-16.72,-1.46],['Canopus',6.4,-52.7,-.74],['Arcturus',14.26,19.18,-.05],['Vega',18.62,38.78,.03],['Capella',5.28,46,.08],['Rigel',5.24,-8.2,.13],['Procyon',7.66,5.22,.34],['Betelgeuse',5.92,7.41,.5],['Achernar',1.63,-57.24,.46],['Altair',19.85,8.87,.76],['Aldebaran',4.6,16.51,.86],['Antares',16.49,-26.43,1.06],['Spica',13.42,-11.16,.97],['Pollux',7.76,28.03,1.14],['Fomalhaut',22.96,-29.62,1.16],['Deneb',20.69,45.28,1.25],['Regulus',10.14,11.97,1.39],['Castor',7.58,31.89,1.58],['Bellatrix',5.42,6.35,1.64],['Alnilam',5.6,-1.2,1.69],['Alnitak',5.68,-1.94,1.77],['Mintaka',5.53,-.3,2.23],['Saiph',5.8,-9.67,2.07],['Dubhe',11.06,61.75,1.8],['Merak',11.03,56.38,2.37],['Phecda',11.9,53.69,2.44],['Megrez',12.26,57.03,3.3],['Alioth',12.9,55.96,1.77],['Mizar',13.4,54.93,2.23],['Alkaid',13.79,49.31,1.86],['Polaris',2.53,89.26,1.98],['Shaula',17.56,-37.1,1.62],['Acrux',12.44,-63.1,.77]];
+const LINES=['Betelgeuse Bellatrix','Betelgeuse Alnitak','Bellatrix Mintaka','Mintaka Alnilam','Alnilam Alnitak','Alnitak Saiph','Mintaka Rigel','Dubhe Merak','Merak Phecda','Phecda Megrez','Megrez Dubhe','Megrez Alioth','Alioth Mizar','Mizar Alkaid','Vega Deneb','Deneb Altair','Altair Vega'];
+const NAK=['அசுவினி Ashwini','பரணி Bharani','கார்த்திகை Krittika','ரோகிணி Rohini','மிருகசீரிடம் Mrigashira','திருவாதிரை Ardra','புனர்பூசம் Punarvasu','பூசம் Pushya','ஆயில்யம் Ashlesha','மகம் Magha','பூரம் Purva Phalguni','உத்திரம் Uttara Phalguni','அஸ்தம் Hasta','சித்திரை Chitra','சுவாதி Swati','விசாகம் Vishakha','அனுஷம் Anuradha','கேட்டை Jyeshtha','மூலம் Mula','பூராடம் Purva Ashadha','உத்திராடம் Uttara Ashadha','திருவோணம் Shravana','அவிட்டம் Dhanishta','சதயம் Shatabhisha','பூரட்டாதி Purva Bhadrapada','உத்திரட்டாதி Uttara Bhadrapada','ரேவதி Revati'];
+const RASI=['Mesham (Aries)','Rishabam (Taurus)','Mithunam (Gemini)','Kadagam (Cancer)','Simmam (Leo)','Kanni (Virgo)','Thulam (Libra)','Viruchigam (Scorpio)','Dhanusu (Sagittarius)','Magaram (Capricorn)','Kumbam (Aquarius)','Meenam (Pisces)'];
+const PL=[['Mercury','#cfc6b8',.16],['Venus','#ffe3a1',.24],['Earth','#5fb4ff',.26],['Mars','#ff7a59',.2],['Jupiter','#e8b98a',.55],['Saturn','#f1d37c',.46],['Uranus','#8ee6e6',.34],['Neptune','#6f8cff',.34]];
+let state=null;
+
+/* background: twinkling and shooting stars */
+(function(){const c=$('stars'),x=c.getContext('2d');let st=[],shot=null;
+const size=()=>{c.width=innerWidth;c.height=innerHeight;st=Array.from({length:Math.round(innerWidth*innerHeight/3500)},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.3+.2,p:Math.random()*7,v:Math.random()*2+.5}));paint(0)};
+function paint(t){x.clearRect(0,0,c.width,c.height);x.fillStyle='#f4ecd8';for(const q of st){x.globalAlpha=.45+.35*Math.sin(q.p+t/1000*q.v);x.beginPath();x.arc(q.x,q.y,q.r,0,7);x.fill()}
+if(!shot&&Math.random()<.006)shot={x:Math.random()*c.width,y:Math.random()*c.height*.5,l:1};
+if(shot){const g=x.createLinearGradient(shot.x,shot.y,shot.x-120,shot.y-55);g.addColorStop(0,'#fff');g.addColorStop(1,'transparent');x.globalAlpha=shot.l;x.strokeStyle=g;x.lineWidth=2;x.beginPath();x.moveTo(shot.x,shot.y);x.lineTo(shot.x-120,shot.y-55);x.stroke();shot.x+=11;shot.y+=5;shot.l-=.018;if(shot.l<=0)shot=null}x.globalAlpha=1}
+addEventListener('resize',size);size();if(!calm)(function loop(t){paint(t||0);requestAnimationFrame(loop)})()})();
+
+function moonTexture(){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');x.fillStyle='#bdb8ab';x.fillRect(0,0,1024,512);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+const blob=(px,py,rad,col)=>{const g=x.createRadialGradient(px,py,0,px,py,rad);g.addColorStop(0,col);g.addColorStop(1,'transparent');x.fillStyle=g;x.fillRect(px-rad,py-rad,rad*2,rad*2)};
+for(let i=0;i<60;i++)blob(150+r()*330,100+r()*270,20+r()*65,'rgba(70,72,85,.45)');
+for(let i=0;i<900;i++){const px=r()*1024,py=r()*512,R=1+Math.pow(r(),4)*24;x.fillStyle='rgba(60,58,55,.22)';x.beginPath();x.arc(px,py,R,0,7);x.fill();x.strokeStyle='rgba(255,252,240,.35)';x.lineWidth=Math.max(1,R/7);x.beginPath();x.arc(px,py,R,.3,3.4);x.stroke()}
+return new THREE.CanvasTexture(c)}
+
+function scene3d(box,fov,z){const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(r.domElement);r.domElement.style.display='block';const s=new THREE.Scene(),cam=new THREE.PerspectiveCamera(fov,1,.1,200);cam.position.z=z;
+const size=()=>{const w=box.clientWidth,h=box.clientHeight;r.setSize(w,h,false);r.domElement.style.width=w+'px';r.domElement.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix()};size();addEventListener('resize',size);return{r,s,cam}}
+function drag(el,fn){let p=null;el.addEventListener('pointerdown',e=>{p=e.clientX;el.setPointerCapture(e.pointerId)});el.addEventListener('pointermove',e=>{if(p!==null){fn((e.clientX-p)*.008);p=e.clientX}});el.addEventListener('pointerup',()=>p=null);el.addEventListener('pointercancel',()=>p=null)}
+
+let M,O,moon,sun,system,balls=[];
+try{
+M=scene3d($('moonBox'),35,7);
+moon=new THREE.Mesh(new THREE.SphereGeometry(2,96,96),new THREE.MeshStandardMaterial({map:moonTexture(),roughness:1}));M.s.add(moon);
+sun=new THREE.DirectionalLight(0xfff3da,1.7);M.s.add(sun,new THREE.AmbientLight(0x7788cc,.38));
+drag(M.r.domElement,d=>moon.rotation.y+=d);
+O=scene3d($('orrery'),45,20);system=new THREE.Group();const tilt=new THREE.Group();tilt.rotation.x=.62;tilt.add(system);O.s.add(tilt);
+system.add(new THREE.Mesh(new THREE.SphereGeometry(.65,32,32),new THREE.MeshBasicMaterial({color:0xffb547})));
+const glow=new THREE.PointLight(0xfff0d0,1.4);system.add(glow);O.s.add(new THREE.AmbientLight(0xffffff,.45));
+PL.forEach(([n,col,size],i)=>{const R=1.3+i*1.05,pts=[];for(let a=0;a<=128;a++)pts.push(new THREE.Vector3(Math.cos(a/64*Math.PI)*R,0,Math.sin(a/64*Math.PI)*R));
+system.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x6670b0,transparent:true,opacity:.45})));
+const m=new THREE.Mesh(new THREE.SphereGeometry(size,32,32),new THREE.MeshStandardMaterial({color:col}));
+if(n==='Saturn'){const ring=new THREE.Mesh(new THREE.RingGeometry(size*1.4,size*2.1,48),new THREE.MeshBasicMaterial({color:0xd9c58a,side:THREE.DoubleSide}));ring.rotation.x=1.25;m.add(ring)}
+const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='600 30px Manrope,sans-serif';x.textAlign='center';x.fillStyle='#f4ecd8';x.fillText(n,128,42);
+const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));label.scale.set(2.4,.6,1);label.position.y=size+.35;m.add(label);
+system.add(m);balls.push({m,R,a:0,name:n})});
+drag(O.r.domElement,d=>system.rotation.y+=d);
+(function loop(){requestAnimationFrame(loop);if(!calm){moon.rotation.y+=.0008;system.rotation.y+=.0006}M.r.render(M.s,M.cam);O.r.render(O.s,O.cam)})();
+}catch(e){$('moonBox').textContent='The 3D view cannot open on this device. The details below still work.'}
+
+const phaseName=p=>['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'][Math.round(p/45)%8];
+const dirName=a=>['North','North-East','East','South-East','South','South-West','West','North-West'][Math.round(a/45)%8];
+
+function drawDome(x,cx,cy,R,d){
+const g=x.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,'#111a4a');g.addColorStop(1,'#2a3578');x.fillStyle=g;x.beginPath();x.arc(cx,cy,R,0,7);x.fill();x.strokeStyle='#ffb547';x.lineWidth=R/180;x.stroke();
+/* looking up: north top, east left */
+const at=o=>{const k=R*(90-o.alt)/90,a=o.az*Math.PI/180;return[cx-k*Math.sin(a),cy-k*Math.cos(a)]};
+const by={};d.stars.forEach(s=>by[s.name]=s);
+x.strokeStyle='#8f9ae066';x.lineWidth=R/300;LINES.forEach(l=>{const[a,b]=l.split(' ').map(n=>by[n]);if(a.alt>0&&b.alt>0){x.beginPath();x.moveTo(...at(a));x.lineTo(...at(b));x.stroke()}});
+x.font=`${R/20}px Manrope,sans-serif`;x.textAlign='left';
+d.stars.forEach(s=>{if(s.alt<=0)return;const[px,py]=at(s);x.fillStyle='#f4ecd8';x.beginPath();x.arc(px,py,R*Math.max(.004,(3.6-s.mag)*.0038),0,7);x.fill();if(s.mag<.9){x.fillStyle='#a3a9cf';x.fillText(s.name,px+R/40,py)}});
+d.bodies.forEach(b=>{if(b.alt<=0)return;const[px,py]=at(b);x.fillStyle=b.color;x.shadowColor=b.color;x.shadowBlur=R/25;x.beginPath();x.arc(px,py,R*(b.name==='Moon'?.04:.018),0,7);x.fill();x.shadowBlur=0;x.fillText(b.name,px+R/20,py+R/70)});
+x.fillStyle='#ffb547';x.textAlign='center';x.font=`800 ${R/18}px Manrope,sans-serif`;x.fillText('N',cx,cy-R+R/12);x.fillText('S',cx,cy+R-R/28);x.fillText('E',cx-R+R/14,cy+R/50);x.fillText('W',cx+R-R/14,cy+R/50)}
+
+function compute(date,city,hour=21){
+const t=new Date(new Date(date+'T00:00:00+05:30').getTime()+hour*36e5),obs=new A.Observer(...CITIES[city],0);
+const horiz=(ra,dec)=>{const h=A.Horizon(t,obs,ra,dec,'normal');return{alt:h.altitude,az:h.azimuth}};
+const stars=STARS.map(([name,ra,dec,mag])=>({name,mag,...horiz(ra,dec)}));
+const bodies=[['Moon','#fff6d8'],...PL.filter(p=>p[0]!=='Earth').slice(0,5)].map(([name,color])=>{const e=A.Equator(name,t,obs,true,true);return{name,color,...horiz(e.ra,e.dec)}});
+const phase=A.MoonPhase(t);
+const lon=A.EclipticGeoMoon(t).lon,ayan=23.853+(t.getUTCFullYear()-2000)*.01397;
+const rasi=RASI[Math.floor((((lon-ayan)%360+360)%360)/30)];
+const nak=NAK[Math.floor((((lon-ayan)%360+360)%360)/(360/27))];
+const helio=PL.map(([n])=>A.Ecliptic(A.HelioVector(n,t)).elon);
+return{date,city,t,stars,bodies,phase,nak,rasi,helio,frac:A.Illumination('Moon',t).phase_fraction}}
+
+
+function list(d){$('list').replaceChildren(...d.bodies.map(b=>{const li=document.createElement('li'),a=document.createElement('span'),v=document.createElement('span');a.textContent=b.name;v.textContent=b.alt>0?`${dirName(b.az)}, ${Math.round(b.alt)}° up`:'Below the horizon';li.append(a,v);return li}))}
+function dome(d){const c=$('dome');c.width=c.height=1000;drawDome(c.getContext('2d'),500,500,490,d);list(d)}
+function age(date){const now=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})),b=new Date(date),days=Math.round((now-b)/864e5);
+let items;
+if(days<0)items=[[(-days).toLocaleString('en-IN'),'days to wait'],[Math.ceil(-days/7).toLocaleString('en-IN'),'weeks to wait']];
+else{let y=now.getUTCFullYear()-b.getUTCFullYear();const at=n=>new Date(Date.UTC(b.getUTCFullYear()+n,b.getUTCMonth(),b.getUTCDate()));if(at(y)>now)y--;const next=at(at(y)<now?y+1:y);
+items=[[y,'full years'],[Math.round((next-now)/864e5),'days to the next anniversary'],[next.toLocaleDateString('en-IN',{weekday:'long',timeZone:'UTC'}),'day of that anniversary'],[(days/686.98).toFixed(1),'years old on Mars'],[(days/224.7).toFixed(1),'years old on Venus'],[(days/4332.6).toFixed(1),'years old on Jupiter'],[Math.floor(days/29.53),'full moon cycles'],[(days*2.57).toFixed(0)/1,'million km travelled around the Sun']]}
+$('age').replaceChildren(...items.map(([v,l])=>{const d=document.createElement('div'),b=document.createElement('b'),t=document.createElement('span');b.textContent=typeof v==='number'?v.toLocaleString('en-IN'):v;t.textContent=l;d.append(b,t);return d}))}
+
+const dlP=window.claude?.use?claude.use('downloads'):Promise.resolve(null);
+$('hour').addEventListener('input',()=>{const h=+$('hour').value,n=h%24;$('hl').textContent=`${n%12||12} ${n<12?'AM':'PM'}${h>=24?' (next day)':''}`;if(state)dome(compute(state.date,state.city,h))});
+$('rand').addEventListener('click',()=>{const a=Date.UTC(1950,0,1);$('date').value=new Date(a+Math.random()*(Date.now()-a)).toISOString().slice(0,10);show()});
+$('save').addEventListener('click',async()=>{const dl=await dlP;try{const c=document.createElement('canvas'),i=$('poster');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);const blob=await new Promise(k=>c.toBlob(k));if(dl)await dl.save({filename:`sky-${state.date}.png`,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`sky-${state.date}.png`;a.click()}$('saveMsg').textContent='Saved.'}catch(e){$('saveMsg').textContent='Not saved. You can long press or right click the picture to save it.'}});
+
+/* extra features */
+const LY=[['Proxima Centauri',4.2],['Barnard\'s Star',6],['Sirius',8.6],['Epsilon Eridani',10.5],['Tau Ceti',11.9],['Altair',16.7],['Vega',25],['Pollux',34],['Arcturus',36.7],['Capella',43],['Aldebaran',65],['Regulus',79],['Achernar',139],['Spica',250],['Canopus',310],['Polaris',430],['Betelgeuse',550],['Rigel',860],['Deneb',2600]];
+const seeded=date=>{let n=+date.replace(/-/g,'');const r=()=>(n=n*16807%2147483647)/2147483647;r();r();return r};
+let tune=[],audio=null;
+function extras(d){const yrs=(Date.now()-new Date(d.date))/31557600000;
+const[nm,ly]=LY.reduce((a,b)=>Math.abs(b[1]-yrs)<Math.abs(a[1]-yrs)?b:a);
+$('starName').textContent=yrs<0?'Not yet':nm;$('starText').textContent=yrs<0?'This date is still in the future.':`It is about ${ly} light years away. Your date was ${yrs.toFixed(1)} years ago.`;
+const r=seeded(d.date),scale=[['C',261.63],['D',293.66],['E',329.63],['G',392],['A',440],['C',523.25],['D',587.33],['E',659.25]];
+tune=Array.from({length:8},()=>scale[Math.floor(r()*scale.length)]);$('notes').textContent=tune.map(t=>t[0]).join(' ');
+const hue=Math.floor(r()*360),cols=[0,35,160,200,310].map((o,i)=>[(hue+o)%360,65+Math.floor(r()*25),42+i*7]);
+const hex=([h,s,l])=>{const a=s/100*Math.min(l/100,1-l/100),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l/100-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)};
+$('sw').replaceChildren(...cols.map(c=>{const e=document.createElement('span');e.style.background=hex(c);return e}));$('hex').textContent=cols.map(hex).join('  ');
+calendar(d.date);moonMatch()}
+function miniMoon(c,deg){const x=c.getContext('2d'),R=30,k=Math.cos(deg*Math.PI/180),wax=deg<180;c.width=c.height=64;x.translate(32,32);x.fillStyle='#2a3170';x.beginPath();x.arc(0,0,R,0,7);x.fill();if(!wax)x.scale(-1,1);x.fillStyle='#f4ecd8';x.beginPath();x.arc(0,0,R,-Math.PI/2,Math.PI/2);x.ellipse(0,0,R*Math.abs(k),R,0,Math.PI/2,Math.PI*1.5,k>0);x.fill()}
+const at9=date=>new Date(date+'T21:00:00+05:30');
+function calendar(date){const[y,m,day]=date.split('-').map(Number),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),len=new Date(Date.UTC(y,m,0)).getUTCDate();
+$('calName').textContent=new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'})+'. Tap a day to jump to it.';
+const cells=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(t=>Object.assign(document.createElement('b'),{textContent:t,style:'text-align:center;font-size:13px'}));
+for(let i=0;i<first;i++)cells.push(document.createElement('span'));
+for(let n=1;n<=len;n++){const iso=date.slice(0,8)+String(n).padStart(2,'0'),b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.setAttribute('aria-pressed',n===day);const ph=A.MoonPhase(at9(iso));miniMoon(c,ph);b.setAttribute('aria-label',`${n}, ${phaseName(ph)}`);b.append(String(n),c);b.onclick=()=>{$('date').value=iso;show()};cells.push(b)}
+$('cal').replaceChildren(...cells)}
+function moonMatch(){const o=$('other').value;if(!o||!state){$('match').textContent='–';$('matchText').textContent='';return}
+const q=A.MoonPhase(at9(o)),diff=Math.abs(((state.phase-q+540)%360)-180),pc=Math.round(100-diff/1.8);
+$('match').textContent=pc+'%';$('matchText').textContent=`Your moon: ${phaseName(state.phase)}. Their moon: ${phaseName(q)}. Just for fun.`}
+$('other').addEventListener('change',moonMatch);
+$('play').addEventListener('click',()=>{try{audio=audio||new AudioContext();audio.resume();tune.forEach(([,f],i)=>{const t=audio.currentTime+i*.38,o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+1.1);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+1.2)})}catch(e){$('notes').textContent='Sound is not available'}});
+/* constellation drawing */
+(function(){const c=$('draw'),x=c.getContext('2d'),r=seeded('2026-01-01'),pts=Array.from({length:45},()=>[.04+r()*.92,.07+r()*.86]);let path=[];
+function paint(){const w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2;x.strokeStyle='#ffb547';x.lineWidth=3;x.shadowColor='#ffb547';x.shadowBlur=14;x.beginPath();path.forEach((i,n)=>x[n?'lineTo':'moveTo'](pts[i][0]*w,pts[i][1]*h));x.stroke();pts.forEach(([a,b],i)=>{x.fillStyle=path.includes(i)?'#ffb547':'#f4ecd8';x.beginPath();x.arc(a*w,b*h,path.includes(i)?9:5,0,7);x.fill()});x.font='italic 500 44px "Cormorant Garamond",serif';x.fillStyle='#6fe0d2';x.fillText($('cname').value,30,h-30)}
+c.addEventListener('click',e=>{const b=c.getBoundingClientRect(),d=pts.map(([a,q],i)=>[Math.hypot(a*b.width-(e.clientX-b.left),q*b.height-(e.clientY-b.top)),i]).sort((m,n)=>m[0]-n[0])[0];if(d[0]<30&&path[path.length-1]!==d[1]){path.push(d[1]);paint()}});
+$('undo').onclick=()=>{path.pop();paint()};$('clear').onclick=()=>{path=[];paint()};$('cname').oninput=paint;addEventListener('resize',paint);paint()})();
+/* wish lanterns */
+(function(){const c=$('lanterns'),x=c.getContext('2d');let list=[],on=false;
+function loop(){c.width=innerWidth;c.height=innerHeight;list=list.filter(l=>l.y>-90);for(const l of list){l.y-=1.6;const px=l.x+Math.sin(l.y/50)*18;x.shadowColor='#ffb547';x.shadowBlur=35;const g=x.createLinearGradient(0,l.y,0,l.y+56);g.addColorStop(0,'#ffcf7a');g.addColorStop(1,'#ff7a45');x.fillStyle=g;x.beginPath();x.moveTo(px-18,l.y);x.quadraticCurveTo(px,l.y-16,px+18,l.y);x.lineTo(px+25,l.y+42);x.quadraticCurveTo(px,l.y+56,px-25,l.y+42);x.closePath();x.fill();x.shadowBlur=6;x.fillStyle='#fff';x.textAlign='center';x.font='600 17px Manrope,sans-serif';x.fillText(l.text,px,l.y+80)}if(list.length)requestAnimationFrame(loop);else{on=false;x.clearRect(0,0,c.width,c.height)}}
+$('fly').onclick=()=>{list.push({x:innerWidth*(.25+Math.random()*.5),y:innerHeight-100,text:$('wish').value.trim()||'A wish'});$('wish').value='';if(!on){on=true;loop()}}})();
+
+function show(){
+const date=$('date').value;if(!date)return;
+const d=state=compute(date,$('city').value);
+const [ta,...en]=d.nak.split(' ');
+$('phase').textContent=phaseName(d.phase);$('lit').textContent=Math.round(d.frac*100)+'% of the moon was lit';
+$('nak').textContent=ta;$('nakEn').textContent=en.join(' ')+' · star. Moon sign: '+d.rasi+' (approx.)';
+$('dow').textContent=d.t.toLocaleDateString('en-IN',{weekday:'long',timeZone:'Asia/Kolkata'});
+const today=new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})),n=Math.round((today-new Date(date))/864e5);
+$('days').textContent=Math.abs(n).toLocaleString('en-IN');$('daysL').textContent=n>=0?'days ago':'days from today';
+$('hour').value=21;$('hl').textContent='9 PM';dome(d);age(date);extras(d);$('save').hidden=true;$('saveMsg').textContent='';
+if($('rasi'))$('rasi').textContent=d.rasi;
+if(moon){const p=d.phase*Math.PI/180;const from={p:sun.userData.p??0};sun.userData.p=p;
+gsap.to(from,{p,duration:calm?0:2.2,ease:'power2.inOut',onUpdate:()=>sun.position.set(Math.sin(from.p)*5,0,-Math.cos(from.p)*5)});
+if(calm)sun.position.set(Math.sin(p)*5,0,-Math.cos(p)*5);
+balls.forEach((b,i)=>{const to=d.helio[i]*Math.PI/180,o={a:b.a};const set=()=>{b.a=o.a;b.m.position.set(Math.cos(o.a)*b.R,0,-Math.sin(o.a)*b.R)};if(calm){o.a=to;set()}else gsap.to(o,{a:to,duration:2,delay:i*.08,ease:'power3.out',onUpdate:set,onComplete:set})})}
+if(!calm)gsap.fromTo('.facts b',{y:14,opacity:.2},{y:0,opacity:1,stagger:.1,duration:.7});
+$('poster').removeAttribute('src');
+try{history.replaceState(null,'','#d-'+date)}catch(e){}
+try{localStorage.setItem('sky',JSON.stringify({date,city:d.city}))}catch(e){}}
+
+function poster(){
+if(!state)return;const d=state,c=document.createElement('canvas');c.width=1200;c.height=2000;const x=c.getContext('2d');
+x.fillStyle='#0b1030';x.fillRect(0,0,1200,2000);
+for(let i=0;i<500;i++){x.fillStyle='#f4ecd8';x.globalAlpha=Math.random()*.5;x.fillRect(Math.random()*1200,Math.random()*2000,2,2)}x.globalAlpha=1;
+x.strokeStyle='#ffb547';x.lineWidth=3;x.strokeRect(40,40,1120,1920);x.lineWidth=1;x.strokeRect(58,58,1084,1884);
+drawDome(x,600,620,480,d);
+const line=(t,y,size,col,font='"Cormorant Garamond",serif',w=500)=>{x.fillStyle=col;x.textAlign='center';x.font=`${w} ${size}px ${font}`;x.fillText(t,600,y,1040)};
+line('The sky that night',1250,92,'#f4ecd8',undefined,700);
+line('9 PM, Indian Standard Time',1320,40,'#ffb547');
+line(d.t.toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kolkata'})+'  ·  '+d.city,1430,44,'#f4ecd8');
+line(`${phaseName(d.phase)}, ${Math.round(d.frac*100)}% lit`,1500,32,'#a3a9cf','Manrope,sans-serif');
+line(d.nak.split(' ')[0]+' நட்சத்திரம்',1560,34,'#6fe0d2','"Noto Serif Tamil",serif');
+$('poster').src=c.toDataURL('image/png');$('save').hidden=false;$('poster').scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})}
+
+let saved={};try{saved=JSON.parse(localStorage.getItem('sky'))||{}}catch(e){}
+const fromHash=()=>(location.hash.match(/^#d-(\d{4}-\d\d-\d\d)$/)||[])[1];
+$('date').value=fromHash()||saved.date||new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+if(saved.city==='Trichy')saved.city='Tiruchirappalli';if(Object.hasOwn(CITIES,saved.city))$('city').value=saved.city;$('date').addEventListener('change',show);$('city').addEventListener('change',show);
+$('f').addEventListener('submit',e=>{e.preventDefault();show()});
+$('make').addEventListener('click',async()=>{try{await document.fonts.load('40px "Noto Serif Tamil"','அ');await document.fonts.load('700 40px "Cormorant Garamond"')}catch(e){}poster()});
+addEventListener('hashchange',()=>{if(fromHash()){$('date').value=fromHash();show()}});
+show();
+</script>
+</body>
+</html>
